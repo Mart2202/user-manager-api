@@ -1,0 +1,43 @@
+# Docker Compose for local development and testing.
+# Starts both the API and a MongoDB instance.
+#
+# Usage:
+#   docker-compose up --build       # Build and start
+#   docker-compose down -v          # Stop and remove volumes
+
+services:
+  # ─── MongoDB ────────────────────────────────
+  mongo:
+    image: mongo:7
+    container_name: user-manager-mongo
+    ports:
+      - '27017:27017'
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: echo 'db.runCommand("ping").ok' | mongosh --quiet
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ─── API ────────────────────────────────────
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: user-manager-api
+    ports:
+      - '3000:3000'
+    environment:
+      - PORT=3000
+      - NODE_ENV=production
+      - MONGODB_URI=mongodb://mongo:27017/user-manager-api
+      - JWT_SECRET=change-this-secret-in-production
+      - JWT_EXPIRATION=1d
+    depends_on:
+      mongo:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  mongo-data:
